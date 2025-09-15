@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>กราฟ Sine Cos Tan พร้อมเสียง</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      background: #1a1a1a;
+      color: #e4e6eb;
+      font-family: 'Segoe UI', Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin: 0;
+      min-height: 100vh;
+    }
+    .container {
+      background: #23262c;
+      border-radius: 1.5rem;
+      box-shadow: 0 4px 32px #0004;
+      padding: 2rem 2vw;
+      max-width: 650px;
+      margin: 3vw 0;
+      width: 100%;
+      text-align: center;
+    }
+    .chart-container {
+      width: 100%;
+      min-height: 320px;
+      max-height: 400px;
+      margin-bottom: 1.5rem;
+      background: #222;
+      border-radius: 1rem;
+      padding: 1rem;
+    }
+    select, button {
+      background: #2c2f36;
+      color: #e4e6eb;
+      border: 1px solid #35373e;
+      border-radius: 0.5rem;
+      padding: 0.5rem 1rem;
+      font-size: 1rem;
+      margin: 0.25rem;
+      outline: none;
+    }
+    button {
+      background: #4f8cff;
+      color: #fff;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    button:hover {
+      background: #2563eb;
+    }
+    .sound-effect {
+      margin-top: 1.2rem;
+      animation: pop 0.25s;
+    }
+    @keyframes pop {
+      0% { transform: scale(0.9);}
+      70% { transform: scale(1.15);}
+      100% { transform: scale(1);}
+    }
+    .back-link {
+      color: #4f8cff;
+      text-decoration: underline;
+      cursor: pointer;
+      margin-bottom: 1rem;
+      display: inline-block;
+    }
+    .img-effect {
+      transition: filter 0.3s;
+    }
+    .img-effect.glow {
+      filter: drop-shadow(0 0 15px #4f8cff);
+    }
+  </style>
+</head>
+<body>
+  <a href="index.html" class="back-link">&larr; กลับหน้าแรก</a>
+  <div class="container">
+    <h2>ตัวอย่างกราฟ Sine / Cosine / Tangent พร้อมเสียง</h2>
+    <div>
+      <label for="func">เลือกสมการ:</label>
+      <select id="func">
+        <option value="sine">Sine</option>
+        <option value="cosine">Cosine</option>
+        <option value="tangent">Tangent</option>
+      </select>
+      <label for="key">เลือกคีย์ดนตรี:</label>
+      <select id="key">
+        <option value="C">C</option>
+        <option value="D">D</option>
+        <option value="E">E</option>
+        <option value="F">F</option>
+        <option value="G">G</option>
+        <option value="A">A</option>
+        <option value="B">B</option>
+      </select>
+      <button id="playBtn">เล่นเสียงคีย์ <span id="keyLabel">C</span></button>
+    </div>
+    <div class="chart-container">
+      <canvas id="graph"></canvas>
+    </div>
+    <img id="funImage" class="img-effect" src="https://cdn.pixabay.com/photo/2017/01/31/13/14/music-2021057_1280.png" alt="กราฟดนตรี" style="width:120px; display:block; margin:auto;margin-top:1rem;">
+    <div id="soundEffect" class="sound-effect" style="display:none;">🎵</div>
+  </div>
+  <script>
+    // Math functions
+    const functions = {
+      sine: {
+        fn: x => Math.sin(x),
+        label: "Sine (sin x)",
+        color: "#4f8cff",
+      },
+      cosine: {
+        fn: x => Math.cos(x),
+        label: "Cosine (cos x)",
+        color: "#34c759",
+      },
+      tangent: {
+        fn: x => Math.tan(x),
+        label: "Tangent (tan x)",
+        color: "#ff375f",
+      },
+    };
+
+    const notes = {
+      C: 261.63, D: 293.66, E: 329.63, F: 349.23, G: 392.00, A: 440.00, B: 493.88,
+    };
+
+    let chart;
+    function getData(func) {
+      const x = [], y = [];
+      for (let i = 0; i <= 360; i += 2) {
+        x.push(i);
+        let v = functions[func].fn(i * Math.PI / 180);
+        if (func === "tangent" && Math.abs(v) > 8) v = NaN;
+        y.push(v);
+      }
+      return { x, y };
+    }
+
+    function renderChart(funcKey) {
+      const ctx = document.getElementById('graph').getContext('2d');
+      const {x, y} = getData(funcKey);
+      if (chart) chart.destroy();
+      chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: x,
+          datasets: [{
+            label: functions[funcKey].label,
+            data: y,
+            fill: false,
+            borderColor: functions[funcKey].color,
+            pointRadius: 0,
+            borderWidth: 3,
+            tension: 0.15,
+          }]
+        },
+        options: {
+          responsive: true,
+          scales: {
+            x: { title: { display: true, text: 'องศา (Degree)' }},
+            y: { title: { display: true, text: 'ค่า y' }}
+          }
+        }
+      });
+    }
+
+    function playKeySound(note) {
+      // Simple Web Audio API synth
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = notes[note];
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      gain.gain.setValueAtTime(0.14, ctx.currentTime);
+      osc.start();
+      // Envelope
+      gain.gain.linearRampToValueAtTime(0.0, ctx.currentTime + 0.6);
+      osc.stop(ctx.currentTime + 0.62);
+      osc.onended = () => ctx.close();
+    }
+
+    // ลูกเล่น: เอฟเฟกต์
+    function popEffect() {
+      const eff = document.getElementById('soundEffect');
+      eff.style.display = 'block';
+      eff.style.animation = 'pop 0.25s';
+      setTimeout(() => { eff.style.display = 'none'; }, 600);
+      // เอฟเฟกต์ภาพ
+      const img = document.getElementById('funImage');
+      img.classList.add('glow');
+      setTimeout(() => img.classList.remove('glow'), 500);
+    }
+
+    // UI events
+    document.getElementById('func').addEventListener('change', e => {
+      renderChart(e.target.value);
+    });
+    document.getElementById('key').addEventListener('change', e => {
+      document.getElementById('keyLabel').textContent = e.target.value;
+    });
+    document.getElementById('playBtn').addEventListener('click', () => {
+      const note = document.getElementById('key').value;
+      playKeySound(note);
+      popEffect();
+    });
+
+    // Initial render
+    renderChart('sine');
+  </script>
+</body>
+</html>
